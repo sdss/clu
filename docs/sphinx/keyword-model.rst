@@ -102,6 +102,19 @@ The models can be accessed via the ``models`` attribute. From now on, when the c
     1.1
 
 
+Loading the current values
+^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+By default only the schemas are loaded when the client or actor starts, and each keyword is `None` until the actor outputs it. If a ``keys`` consumer is connected to the exchange (for example, a bridge to ``tron``, whose ``keys`` actor stores the last value of each keyword) the client can also ask it for the current values ::
+
+    >>> client = AMQPClient('my_client', models=['guider'], load_model_values=True)
+    >>> await client.start()
+
+The same argument is accepted by `.AMQPActor`, and can be set in its configuration file as ``load_model_values: true``. After loading each schema, the client commands ``keys`` with ``getFor=<actor> <keyword> <keyword> ...``, in groups of ten keywords, as internal commands. Of the keywords that ``CLU`` adds to all schemas only ``version`` is requested. The ``keys`` consumer must reply with the values using the name of the actor as ``sender``, which updates the model in the same way as a reply from the actor.
+
+Failing to load the values never raises an error. If there is no ``keys`` consumer the commands fail immediately, and if it does not reply they time out after `.ModelSet.values_timeout` seconds (for each model). In both cases a warning is issued and the keywords remain `None` until the actor outputs them.
+
+
 Tron models
 -----------
 
