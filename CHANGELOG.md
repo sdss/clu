@@ -1,5 +1,20 @@
 # Changelog
 
+## Next release
+
+### 🔥 Breaking changes
+
+* Commands sent in AMQP from another command (`command.send_command(..., new_command=False)` or `send_command(..., command=command)`) now get their own command ID instead of reusing the one of the parent command. The commander ID and `internal` flag are still inherited, and the ID of the parent is sent in the `parent_command_id` header.
+
+### 🚀 New
+
+* Add a `load_model_values` option to `AMQPClient` and `AMQPActor` (and `load_values` to `ModelSet`) to load the current values of the model keywords from a `keys` consumer. Off by default.
+
+### 🔧 Fixed
+
+* Commands running concurrently as children of the same command in AMQP no longer overwrite each other, which left all but one of them unfinished. A child command finishing no longer finishes the parent command in the client that sent it.
+
+
 ## 2.6.1 - February 6, 2026
 
 ### 🔧 Fixed

@@ -395,6 +395,12 @@ class ModelSet(dict):
         The command to send to the actor to get it to return its own schema.
     raise_exception
         Whether to raise an exception if any of the models cannot be loaded.
+    load_values
+        Whether to load the current values of the keywords after loading each
+        schema, by sending ``keys getFor=<actor> <keyword> ...`` commands to a
+        ``keys`` consumer. The ``keys`` consumer is expected to reply with the
+        keywords using the name of the actor as ``sender``, so that the client
+        updates the model. Failing to load the values only issues a warning.
     kwargs
         Keyword arguments to be passed to `Model`.
 
@@ -407,12 +413,16 @@ class ModelSet(dict):
 
     """
 
+    #: Seconds to wait for the ``keys`` commands used to load the values.
+    values_timeout: float = 5.0
+
     def __init__(
         self,
         client: clu.base.BaseClient,
         actors: List[str] = [],
         get_schema_command: str = "get_schema",
         raise_exception: bool = True,
+        load_values: bool = False,
         **kwargs,
     ):
         dict.__init__(self, {})
@@ -422,6 +432,7 @@ class ModelSet(dict):
 
         self.__raise_exception = raise_exception
         self.__get_schema_command = get_schema_command
+        self.__load_values = load_values
         self.__kwargs = kwargs
 
     async def add_actor(self, actor: str):
@@ -454,6 +465,52 @@ class ModelSet(dict):
                 warnings.warn(f"Cannot load model {actor!r}. {err}", CluWarning)
                 return
             raise
+
+        if self.__load_values:
+            await self.load_values(actor)
+
+    async def load_values(self, actor: str):
+        """Asks the ``keys`` consumer for the current values of an actor model.
+
+        The values are not returned; the model is updated as the replies from
+        ``keys`` are received. Failures issue a warning but do not raise.
+
+        """
+
+        # The number of keywords to request in each command.
+        n_keys = 10
+
+        # The default keywords are mostly about specific replies (errors, help,
+        # the schema itself) and it makes no sense to recover them.
+        skip = set(DEFAULT_SCHEMA) - {"version"}
+
+        try:
+            keys = [key.lower() for key in self[actor] if key not in skip]
+
+            commands = await asyncio.gather(
+                *[
+                    self.client.send_command(
+                        "keys",
+                        f"getFor={actor} {' '.join(keys[ii : ii + n_keys])}",
+                        internal=True,
+                        time_limit=self.values_timeout,
+                    )
+                    for ii in range(0, len(keys), n_keys)
+                ]
+            )
+
+            failed = [cmd for cmd in commands if cmd.status.did_fail]
+
+            # Timed out commands would otherwise be kept as running forever.
+            running_commands = getattr(self.client, "running_commands", {})
+            for cmd in failed:
+                running_commands.pop(cmd.command_id, None)
+
+            if failed:
+                raise CluError(f"{len(failed)} 'keys getFor' command(s) failed.")
+
+        except Exception as err:
+            warnings.warn(f"Cannot load values for model {actor!r}. {err}", CluWarning)
 
     async def load_schemas(self, actors: Optional[List[str]] = None):
         """Loads the actor schemas."""
