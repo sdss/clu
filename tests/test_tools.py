@@ -127,6 +127,33 @@ async def test_actorhandler(json_client, json_actor, level):
     assert data_json["data"] == {"text": "This is a log message."}
 
 
+def test_actorhandler_exc_info_false(mocker):
+    actor = mocker.MagicMock()
+    handler = ActorHandler(actor)
+
+    # logging sets exc_info=False in the record when called with exc_info=False.
+    record = logging.LogRecord("test", logging.ERROR, "", 1, "An error", (), None)
+    record.exc_info = False
+    handler.emit(record)
+
+    actor.write.assert_called_once_with("e", message={"text": "An error"})
+
+
+def test_actorhandler_exc_info(mocker):
+    actor = mocker.MagicMock()
+    handler = ActorHandler(actor)
+
+    error = ValueError("bad value")
+    exc_info = (ValueError, error, None)
+    record = logging.LogRecord("test", logging.ERROR, "", 1, "An error", (), exc_info)
+    handler.emit(record)
+
+    assert actor.write.call_args_list == [
+        mocker.call("e", message={"text": "An error"}),
+        mocker.call("e", message={"text": "ValueError: bad value"}),
+    ]
+
+
 @pytest.mark.asyncio
 async def test_actorhandler_warning(json_client, json_actor):
     handler = ActorHandler(

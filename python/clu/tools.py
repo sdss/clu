@@ -583,7 +583,7 @@ class ActorHandler(logging.Handler):
         message = record.getMessage()
         message_lines = message.splitlines()
 
-        if record.exc_info is not None and record.exc_info[0] is not None:
+        if record.exc_info and record.exc_info[0] is not None:
             message_lines.append(f"{record.exc_info[0].__name__}: {record.exc_info[1]}")
 
         if record.levelno <= logging.DEBUG:
