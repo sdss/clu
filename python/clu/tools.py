@@ -620,6 +620,43 @@ class ActorHandler(logging.Handler):
             return message_lines
 
 
+async def run_isolated(coro: Coroutine[Any, Any, T], timeout: float | None = None) -> T:
+    """Awaits a coroutine in its own task.
+
+    If a connection is closed while waiting for a reply, ``aiormq`` raises a
+    `~asyncio.CancelledError`. If that happens in the current task there is no way to
+    know that the task is not really being cancelled. Here that error is replaced with
+    a `ConnectionError`, and a `~asyncio.CancelledError` is raised only if the current
+    task is cancelled.
+
+    Parameters
+    ----------
+    coro
+        The coroutine to await.
+    timeout
+        How long to wait for the coroutine, in seconds, before cancelling it and
+        raising `~asyncio.TimeoutError`.
+
+    """
+
+    task = asyncio.create_task(coro)
+
+    try:
+        done, _ = await asyncio.wait([task], timeout=timeout)
+    finally:
+        if not task.done():
+            task.cancel()
+            await asyncio.wait([task])
+
+    if not done:
+        raise asyncio.TimeoutError()
+
+    if task.cancelled():
+        raise ConnectionError("the operation was cancelled by the connection.")
+
+    return task.result()
+
+
 def get_event_loop() -> asyncio.AbstractEventLoop:
     """Gets the current event loop, or creates a new one if none exists."""
 

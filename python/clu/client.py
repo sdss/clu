@@ -28,7 +28,7 @@ from clu.command import Command
 from clu.exceptions import CluWarning
 from clu.model import ModelSet
 from clu.protocol import TopicListener
-from clu.tools import CommandStatus, get_event_loop
+from clu.tools import CommandStatus, get_event_loop, run_isolated
 
 
 if TYPE_CHECKING:
@@ -380,7 +380,7 @@ class AMQPClient(BaseClient):
                     continue
 
                 self.log.warning("AMQP connection lost. Reconnecting.")
-                await self.reconnect()
+                await run_isolated(self.reconnect())
                 self.log.info("AMQP connection restored.")
                 n_failed = 0
 

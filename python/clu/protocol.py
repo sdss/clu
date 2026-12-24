@@ -18,7 +18,7 @@ from typing import Any, Callable, Dict, List, Optional, TypeVar, Union
 import aio_pika as apika
 import aiormq
 
-from clu.tools import get_event_loop
+from clu.tools import get_event_loop, run_isolated
 
 from .exceptions import CluError
 
@@ -643,7 +643,7 @@ class TopicListener(object):
             return False
 
         try:
-            return await asyncio.wait_for(self._check_queues(), timeout)
+            return await run_isolated(self._check_queues(), timeout)
         except Exception:
             return False
 
