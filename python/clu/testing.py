@@ -14,7 +14,7 @@ import re
 import types
 import unittest.mock
 
-from typing import TYPE_CHECKING, Any, Dict, List, Optional, TypeVar
+from typing import TYPE_CHECKING, Any, Dict, Optional, TypeVar, Union
 
 import aio_pika
 from aiormq.abc import DeliveredMessage
@@ -22,7 +22,7 @@ from pamqp.commands import Basic
 from pamqp.header import ContentHeader
 
 import clu
-from clu.actor import AMQPBaseActor, TCPBaseActor
+from clu.actor import AMQPActor, JSONActor
 from clu.command import Command
 from clu.legacy.actor import LegacyActor
 
@@ -34,12 +34,7 @@ if TYPE_CHECKING:
 __all__ = ["MockReply", "MockReplyList", "setup_test_actor"]
 
 
-class MockedActor(TCPBaseActor, LegacyActor, AMQPBaseActor):
-    invoke_mock_command: Any
-    mock_replies: List[MockReply]
-
-
-T = TypeVar("T", bound=MockedActor)
+T = TypeVar("T", bound=Union[LegacyActor, JSONActor, AMQPActor])
 
 
 class MockReply(dict):
@@ -178,7 +173,7 @@ async def setup_test_actor(actor: T, user_id: int = 666) -> T:
     The actor is modified in place and returned.
     """
 
-    if not issubclass(actor.__class__, (clu.LegacyActor, clu.JSONActor, clu.AMQPActor)):
+    if not isinstance(actor, (LegacyActor, JSONActor, AMQPActor)):
         raise RuntimeError("setup_test_actor is not implemented for this type of actor")
 
     def invoke_mock_command(self, command_str, command_id=0):
@@ -205,7 +200,7 @@ async def setup_test_actor(actor: T, user_id: int = 666) -> T:
                     Basic.Deliver(),
                     header,
                     json.dumps(message_body).encode(),
-                    None,
+                    None,  # type: ignore  # The channel is not used.
                 ),
             )
             return self.new_command(message, ack=False)
@@ -220,12 +215,12 @@ async def setup_test_actor(actor: T, user_id: int = 666) -> T:
     # Mocks a user transport and stores the replies in a MockReplyListobject
     actor.mock_replies = MockReplyList(actor)
 
-    if issubclass(actor.__class__, (clu.LegacyActor, clu.JSONActor)):
+    if isinstance(actor, (LegacyActor, JSONActor)):
         mock_transport = unittest.mock.MagicMock(spec=asyncio.Transport)
         mock_transport.user_id = user_id
         mock_transport.write.side_effect = actor.mock_replies.parse_reply
         actor.transports[user_id] = mock_transport
-    elif issubclass(actor.__class__, clu.AMQPActor):
+    elif isinstance(actor, AMQPActor):
         assert actor.connection
         actor.connection.exchange = unittest.mock.MagicMock()
         actor.connection.exchange.publish = unittest.mock.AsyncMock(

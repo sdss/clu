@@ -48,8 +48,7 @@ async def slow_command(command):
 @pytest.fixture
 async def actor(unused_tcp_port_factory):
     _actor = LegacyActor("test_actor", host="localhost", port=unused_tcp_port_factory())
-    # MockedActor describes all the actor classes at once; no real actor matches it.
-    _actor = await setup_test_actor(_actor)  # ty: ignore[invalid-argument-type]
+    _actor = await setup_test_actor(_actor)
 
     yield _actor
 
