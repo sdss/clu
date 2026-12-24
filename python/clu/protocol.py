@@ -480,6 +480,9 @@ class TopicListener(object):
         Whether to use TLS/SSL connection.
     """
 
+    #: Seconds to wait before reconnecting if the queues could not be deleted.
+    CLEANUP_DELAY: float = 0.5
+
     def __init__(
         self,
         url: str | None = None,
@@ -684,9 +687,15 @@ class TopicListener(object):
         if self._exchange_params is None:
             raise CluError("cannot reconnect a listener that was never connected.")
 
+        was_locked = False
+
         for attempt in range(1, max_attempts + 1):
             try:
                 await self._reconnect(timeout)
+                if was_locked:
+                    # The broker has just released the queues and may still be cleaning
+                    # up (see _reconnect). Replace the queues, now that we own them.
+                    await self._reconnect(timeout)
                 return
             except (CluError, aiormq.exceptions.ChannelNotFoundEntity) as err:
                 # ChannelNotFoundEntity happens if the exchange is auto-deleted, because
@@ -701,6 +710,8 @@ class TopicListener(object):
                 if not is_transient or attempt == max_attempts:
                     raise
 
+                was_locked = True
+
                 # Release the queues that we managed to declare before waiting.
                 await self._close(timeout=timeout)
                 await asyncio.sleep(0.2 * attempt)
@@ -710,7 +721,17 @@ class TopicListener(object):
 
         assert self._exchange_params
 
+        # When a connection is closed the broker deletes its queues in the background.
+        # With some versions of RabbitMQ (at least 3.12) that can also remove the
+        # bindings of a new queue with the same name, which then never gets messages.
+        # Delete the queues first, which waits for the broker to finish. If that is not
+        # possible, give the broker some time.
+        deleted = await self._delete_queues(timeout)
+
         await self._close(timeout=timeout)
+
+        if not deleted:
+            await asyncio.sleep(self.CLEANUP_DELAY)
 
         # Discard the connection. If we fail to create a new one it must be clear that
         # there is nothing trying to recover the previous one.
@@ -730,6 +751,33 @@ class TopicListener(object):
                 self.add_queue(queue_name, callback=callback, bindings=bindings),
                 timeout,
             )
+
+    async def _delete_queues(self, timeout: float) -> bool:
+        """Deletes the queues in the broker. Returns `False` if it was not possible."""
+
+        async def delete():
+            assert self.connection and self.connection.transport
+
+            # Do not use our channel since it may be closed.
+            channel = await self.connection.transport.connection.channel()
+            for queue_name in self._queue_params:
+                await channel.queue_delete(queue_name)
+            await channel.close()
+
+        if (
+            self.connection is None
+            or self.connection.is_closed
+            or not self.connection.connected.is_set()
+        ):
+            return False
+
+        try:
+            await asyncio.wait_for(delete(), timeout)
+        except Exception as err:
+            log.debug("Failed deleting AMQP queues: %r", err)
+            return False
+
+        return True
 
     async def _close(self, timeout: float = 10.0):
         """Closes the connection and forgets the current queues.

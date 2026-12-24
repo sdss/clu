@@ -178,9 +178,42 @@ async def test_reconnect_transient_error(amqp_actor, amqp_client, mocker, error)
 
     await amqp_actor.reconnect()
 
-    # Two queues in each of the two attempts.
-    assert n_calls == 4
+    # Two queues in each of the two attempts, and in the final replacement.
+    assert n_calls == 6
     assert len(amqp_actor.connection.queues) == 2
+    await assert_ping(amqp_client)
+
+
+async def test_reconnect_deletes_queues(amqp_actor, amqp_client, mocker):
+    # The queues must be gone before we close the connection. Otherwise the broker
+    # deletes them in the background, and may remove the bindings of the new ones.
+    listener = amqp_actor.connection
+    names = [queue.name for queue in listener.queues]
+    close = listener._close
+    existing = []
+
+    async def check_and_close(*args, **kwargs):
+        for name in names:
+            channel = await listener.connection.transport.connection.channel()
+            try:
+                await channel.queue_declare(name, passive=True)
+                existing.append(name)
+            except aiormq.exceptions.ChannelNotFoundEntity:
+                pass
+        await close(*args, **kwargs)
+
+    mocker.patch.object(listener, "_close", check_and_close)
+    await amqp_actor.reconnect()
+
+    assert len(names) == 2
+    assert existing == []
+    await assert_ping(amqp_client)
+
+
+async def test_reconnect_delete_queues_fails(amqp_actor, amqp_client, mocker):
+    mocker.patch.object(aiormq.Channel, "queue_delete", side_effect=RuntimeError)
+
+    await amqp_actor.reconnect()
     await assert_ping(amqp_client)
 
 
