@@ -213,7 +213,7 @@ Timing out commands
 
 Sometimes you want your command to timeout after a certain amount of time if it has not completed. You can achieve that with the `~.parser.timeout` decorator ::
 
-    from clu.parser import timeout
+    from clu.parsers.click import timeout
 
     @command_parser.command()
     @timeout(10)

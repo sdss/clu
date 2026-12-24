@@ -43,7 +43,7 @@ Let's see a minimal example of a `.LegacyActor` that implements two commands ::
     import click
 
     from clu import LegacyActor
-    from clu.parser import command_parser
+    from clu.parsers.click import command_parser
 
     class CameraActor(LegacyActor):
         pass
@@ -128,7 +128,7 @@ Creating a click command parser from scratch
 Normally one does not need to create its own parent command parser, but there may be cases in which we want to do it, for example if the package we're working implements more than one actor and the command could be mixed up. To define a completely new command parser do ::
 
     import click
-    from clu.parser import CluGroup
+    from clu.parsers.click import CluGroup
 
     @click.group(cls=CluGroup)
     def my_command_parser(command):

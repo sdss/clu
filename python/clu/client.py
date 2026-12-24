@@ -158,7 +158,7 @@ class AMQPClient(BaseClient):
         A `~logging.Logger` instance to be used for logging instead of
         creating a new one.
     parser
-        A click command parser that is a subclass of `~clu.parser.CluGroup`.
+        A click command parser that is a subclass of `~clu.parsers.click.CluGroup`.
         If `None`, the active parser will be used.
     models
         A list of actor models whose schemas will be monitored.
