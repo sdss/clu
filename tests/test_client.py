@@ -88,7 +88,7 @@ def test_client_file_log_bad_path(mocker):
 @pytest.mark.asyncio
 async def test_client_stop(caplog):
     async def test_task():
-        asyncio.sleep(1)
+        await asyncio.sleep(1)
 
     client = SimpleClientTester("test_client", version="0.1.0")
 
@@ -96,7 +96,7 @@ async def test_client_stop(caplog):
 
     await client.stop()
 
-    assert task.cancelled
+    assert task.cancelled()
 
 
 def test_client_config(tmpdir):
