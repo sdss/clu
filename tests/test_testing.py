@@ -48,8 +48,7 @@ async def slow_command(command):
 @pytest.fixture
 async def actor(unused_tcp_port_factory):
     _actor = LegacyActor("test_actor", host="localhost", port=unused_tcp_port_factory())
-    # MockedActor describes all the actor classes at once; no real actor matches it.
-    _actor = await setup_test_actor(_actor)  # ty: ignore[invalid-argument-type]
+    _actor = await setup_test_actor(_actor)
 
     yield _actor
 
@@ -133,3 +132,8 @@ async def test_amqp_actor(amqp_actor):
     assert len(amqp_actor.mock_replies) == 2
     assert amqp_actor.mock_replies[-1].flag == ":"
     assert amqp_actor.mock_replies[-1]["text"] == "Pong."
+
+
+async def test_setup_test_actor_bad_actor(mocker):
+    with pytest.raises(RuntimeError, match="not implemented for this type of actor"):
+        await setup_test_actor(mocker.MagicMock())

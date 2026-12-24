@@ -45,6 +45,7 @@ from clu.tools import REPLY, get_event_loop
 if TYPE_CHECKING:
     from clu.command import BaseCommand, Command
     from clu.legacy.types.messages import Keywords
+    from clu.testing import MockReplyList
 
 
 __all__ = ["BaseClient", "BaseActor", "Reply", "MessageCode"]
@@ -365,6 +366,9 @@ class BaseActor(BaseClient):
 
     model: Union[Model, None] = None
     _message_processor: Callable[[dict], dict] | None = None
+
+    # Only set after calling setup_test_actor().
+    mock_replies: MockReplyList
 
     def __init__(
         self,
