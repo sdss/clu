@@ -86,10 +86,11 @@ async def test_json_actor_broadcast(json_actor, json_client):
 
 async def test_multiline_on(json_actor, json_client):
     json_client.writer.write(b"multiline\n")
-    await asyncio.sleep(0.01)
 
-    data = (await json_client.reader.read(1000)).splitlines()
-    assert len(data) > 10
+    # The running and done replies are sent separately. Read until the end of the
+    # second one, which is the only one with the closing bracket in its own line.
+    reply = await asyncio.wait_for(json_client.reader.readuntil(b"\n}\n"), timeout=1)
+    assert len(reply.splitlines()) > 10
 
 
 async def test_multiline_off(json_actor, json_client):
