@@ -220,7 +220,7 @@ async def setup_test_actor(actor: T, user_id: int = 666) -> T:
         mock_transport.user_id = user_id
         mock_transport.write.side_effect = actor.mock_replies.parse_reply
         actor.transports[user_id] = mock_transport
-    elif isinstance(actor, AMQPActor):
+    else:
         assert actor.connection
         actor.connection.exchange = unittest.mock.MagicMock()
         actor.connection.exchange.publish = unittest.mock.AsyncMock(
