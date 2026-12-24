@@ -152,13 +152,15 @@ async def test_command_failed_to_parse(actor, actor_client):
     transport = actor.transports[1]
     command = actor.new_command(transport, b"0 badcommand\n")
 
-    await asyncio.sleep(0.01)
-
-    data = await actor_client.reader.read(200)
+    # Read until the last reply. The length of the help depends on the click version.
+    data = await asyncio.wait_for(
+        actor_client.reader.readuntil(b"does not exist or cannot be parsed"),
+        timeout=1,
+    )
 
     assert command.status.did_fail
 
-    assert b"UsageError" in data
+    assert b"No such command 'badcommand'." in data
     assert b"Command 'badcommand' does not exist or cannot be parsed" in data
 
 
