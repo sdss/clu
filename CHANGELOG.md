@@ -9,16 +9,16 @@
 ### 🚀 New
 
 * [#125](https://github.com/sdss/clu/pull/125): Add a `load_model_values` option to `AMQPClient` and `AMQPActor` (and `load_values` to `ModelSet`) to load the current values of the model keywords from a `keys` consumer. Off by default.
-* [#123](https://github.com/sdss/clu/issues/123): AMQP clients and actors now monitor the connection to the broker and recreate it, including the queues, if it is closed or if they stop receiving messages. Can be disabled with `start(monitor_connection=False)`. Add `AMQPClient.reconnect()` to recreate the connection manually.
+* [#126](https://github.com/sdss/clu/pull/126): AMQP clients and actors now monitor the connection to the broker and recreate it, including the queues, if it is closed or if they stop receiving messages. Can be disabled with `start(monitor_connection=False)`. Add `AMQPClient.reconnect()` to recreate the connection manually.
 
 ### ✨ Improved
 
-* [#123](https://github.com/sdss/clu/issues/123): `AMQPClient.is_connected()` now returns `False` while the link to the broker is down. `AMQPClient.run_forever()` keeps running while the connection is being recreated.
+* [#126](https://github.com/sdss/clu/pull/126): `AMQPClient.is_connected()` now returns `False` while the link to the broker is down. `AMQPClient.run_forever()` keeps running while the connection is being recreated.
 
 ### 🔧 Fixed
 
 * [#125](https://github.com/sdss/clu/pull/125): Commands running concurrently as children of the same command in AMQP no longer overwrite each other, which left all but one of them unfinished. A child command finishing no longer finishes the parent command in the client that sent it.
-* [#123](https://github.com/sdss/clu/issues/123): `AMQPClient.stop()` no longer blocks if the broker is not available.
+* [#126](https://github.com/sdss/clu/pull/126): `AMQPClient.stop()` no longer blocks if the broker is not available.
 
 
 ## 2.6.1 - February 6, 2026
