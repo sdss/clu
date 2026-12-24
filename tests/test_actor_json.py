@@ -97,9 +97,14 @@ async def test_multiline_off(json_actor, json_client):
     json_client.writer.write(b"multiline\n")
     await asyncio.sleep(0.1)
     json_client.writer.write(b"multiline --off\n")
-    await asyncio.sleep(0.01)
 
-    data = (await json_client.reader.read(100000)).splitlines()
+    # Read until the final reply, which may arrive after the running one.
+    reply = await asyncio.wait_for(
+        json_client.reader.readuntil(b'"Multiline mode is off"}}\n'),
+        timeout=1,
+    )
+
+    data = reply.splitlines()
     data_json = json.loads(data[-1].decode())
     assert data_json["header"]["message_code"] == ":"
     assert data_json["header"]["sender"] == "json_actor"
