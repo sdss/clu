@@ -191,7 +191,14 @@ async def clear_rabbitmq(process, rabbitmq_connection):
             # exists. Error code: access-refused
             # ----------------------------------------------------------------
             continue
-        queue = Queue(channel, queue_name)
+        queue = Queue(
+            channel,
+            queue_name,
+            durable=False,
+            exclusive=False,
+            auto_delete=False,
+            arguments=None,
+        )
         await queue.delete(if_unused=True)
 
 
