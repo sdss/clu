@@ -239,7 +239,7 @@ class CluCommand(click.Command):
                     self._schedule_callback(ctx, timeout=timeout)
                 )
 
-                ctx.task._command_name = self.full_path  # type: ignore For PY<38
+                ctx.task._command_name = self.full_path  # type: ignore
                 ctx.task._date = time.time()  # type: ignore
 
                 ctx.task.add_done_callback(done_callback)
@@ -313,8 +313,8 @@ class CluGroup(ClickAliasedGroup):
         rest = click.Command.parse_args(self, ctx, args)
 
         # The behaviour of this function changed in click 8.2.0. See
-        # https://github.com/pallets/click/issues/2205. Python 3.8 does
-        # not support click 8.2+ so we adjust the implementation depending
+        # https://github.com/pallets/click/issues/2205. We still
+        # support older versions so we adjust the implementation depending
         # on the click version.
 
         click_version = importlib.metadata.version("click")

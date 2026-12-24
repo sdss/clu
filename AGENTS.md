@@ -31,7 +31,7 @@ Keep changes small, correct, and consistent with the existing architecture. Pref
 - Preserve backwards compatibility of the public API, including `clu.testing` and the methods that actors commonly override, unless a task explicitly requires a breaking change.
 - Treat the message format as a public interface: AMQP headers, routing keys, queue names, message codes, the JSON message structure, and the legacy reply format. Actors running different versions of CLU talk to each other, so prefer adding optional fields over changing or removing existing ones.
 - When changing behaviour shared by several actor types, check the AMQP, JSON, and legacy implementations. `write()` is common, but each class has its own `_write_internal()`, and `BaseLegacyActor` also overrides `write()`.
-- Keep the code compatible with all the supported Python versions (3.9 to 3.14). The `ruff` target is `py312`, so `ruff` will not flag syntax or features that are missing in older versions.
+- Keep the code compatible with all the supported Python versions (3.10 to 3.14). The `ruff` target is `py310`, so `ruff` flags newer syntax, but not standard library features that are missing in older versions.
 - Do not block the event loop. Run blocking or CPU-heavy work in an executor. Make sure that background tasks are cancelled when the client or actor stops.
 - Do not modify `python/clu/legacy/types/` unless the change specifically targets it. It is excluded from `ruff`, `ty`, and coverage.
 - In code that handles a command, report to the user through the command (`command.info()`, `command.fail()`, etc.). Use the client or actor logger (`self.log`) for internal messages.

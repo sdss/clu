@@ -62,7 +62,7 @@ class KeysActor(AMQPActor):
                     "sender": actor,
                     "internal": command.internal,
                 },
-                correlation_id=command.command_id,
+                correlation_id=str(command.command_id),
             ),
             routing_key=f"reply.{command.commander_id}",
         )

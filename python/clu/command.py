@@ -11,7 +11,6 @@ from __future__ import annotations
 import asyncio
 import logging
 import re
-import sys
 import time
 import warnings
 from contextlib import suppress
@@ -52,13 +51,6 @@ Actor_co = TypeVar("Actor_co", bound="clu.base.BaseActor")
 Future_co = TypeVar("Future_co", bound="BaseCommand")
 Reply_co = TypeVar("Reply_co", bound="clu.base.Reply")
 
-if sys.version_info >= (3, 9, 0):
-    Future = asyncio.Future
-else:
-
-    class Future(asyncio.Future, Generic[Future_co]):
-        pass
-
 
 class ReplyList(List[Reply_co]):
     """A list of replies to a command."""
@@ -74,7 +66,7 @@ class ReplyList(List[Reply_co]):
 
 
 class BaseCommand(
-    Future[Future_co],
+    asyncio.Future[Future_co],
     StatusMixIn[CommandStatus],
     Generic[Actor_co, Future_co],
 ):
@@ -241,7 +233,6 @@ class BaseCommand(
 
         if isinstance(status, str):
             for bit in self.flags:
-                assert bit.name
                 if status.lower() == bit.name.lower():
                     status = bit
                     break
@@ -272,7 +263,7 @@ class BaseCommand(
 
             # If the command is done, set the result of the future.
             if self._status.is_done and not self.done():
-                self.set_result(self)
+                self.set_result(cast(Future_co, self))
                 if self._timer_handler:
                     self._timer_handler.cancel()
 

@@ -5,6 +5,7 @@
 ### 🔥 Breaking changes
 
 * [#125](https://github.com/sdss/clu/pull/125): Commands sent in AMQP from another command (`command.send_command(..., new_command=False)` or `send_command(..., command=command)`) now get their own command ID instead of reusing the one of the parent command. The commander ID and `internal` flag are still inherited, and the ID of the parent is sent in the `parent_command_id` header.
+* Drop support for Python 3.9. The minimum version is now Python 3.10.
 
 ### 🚀 New
 

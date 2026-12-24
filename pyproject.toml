@@ -6,7 +6,7 @@ authors = [ { name = "José Sánchez-Gallego", email = "gallegoj@uw.edu" } ]
 license = { text = "BSD-3-Clause" }
 readme = "README.rst"
 
-requires-python = ">=3.9,<4.0"
+requires-python = ">=3.10,<4.0"
 
 dependencies = [
     "click>=8.0",
@@ -63,13 +63,13 @@ dev = [
 
 [tool.black]
 line-length = 88
-target-version = ["py312"]
+target-version = ["py310"]
 fast = true
 extend-exclude = 'docs/sphinx/examples/.+\.py'
 
 [tool.ruff]
 line-length = 88
-target-version = 'py312'
+target-version = 'py310'
 
 [tool.ruff.lint]
 select = ["E", "F", "I"]

@@ -16,7 +16,17 @@ import uuid
 import warnings
 from datetime import datetime, timezone
 
-from typing import Any, Awaitable, Callable, Dict, Optional, TypeVar, Union, cast
+from typing import (
+    TYPE_CHECKING,
+    Any,
+    Awaitable,
+    Callable,
+    Dict,
+    Optional,
+    TypeVar,
+    Union,
+    cast,
+)
 
 import aio_pika as apika
 import click
@@ -28,6 +38,10 @@ from .exceptions import CluWarning, CommandError
 from .parsers import ClickParser, CluCommand
 from .protocol import TCPStreamServer
 from .tools import get_event_loop, log_reply
+
+
+if TYPE_CHECKING:
+    from aio_pika.abc import HeadersType
 
 
 __all__ = ["AMQPActor", "JSONActor", "AMQPBaseActor", "TCPBaseActor"]
@@ -176,7 +190,7 @@ class AMQPBaseActor(AMQPClient, BaseActor):
         commander_id = command.commander_id if command else None
         command_id = command.command_id if command else None
 
-        headers = {
+        headers: HeadersType = {
             "message_code": reply.message_code.value,
             "commander_id": commander_id,
             "command_id": command_id,
