@@ -664,7 +664,10 @@ class AMQPClient(BaseClient):
         payload = deepcopy(payload)
         payload.update(kwargs)
 
-        headers = {"commander_id": f"{self.name}.{consumer}", "task": True}
+        headers: HeadersType = {
+            "commander_id": f"{self.name}.{consumer}",
+            "task": True,
+        }
 
         message_body = {"task": task_name}
         message_body.update(payload)

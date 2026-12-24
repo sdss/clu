@@ -173,7 +173,8 @@ class BaseCommand(
 
         asyncio.Future.__init__(self)
 
-        self._status: CommandStatus
+        # The mixin allows a null status, but commands always have one.
+        self._status: CommandStatus  # ty: ignore[incompatible-mutable-override]
         StatusMixIn.__init__(
             self,
             CommandStatus,
@@ -197,7 +198,7 @@ class BaseCommand(
         return self._status
 
     @status.setter
-    def status(self, status: CommandStatus):
+    def status(self, status: Union[CommandStatus, str]):
         """Sets the status. A message is output to the users.
 
         This setter calls `.set_status` with an empty message to the users.

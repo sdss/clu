@@ -12,7 +12,7 @@ import asyncio
 import json
 
 import pytest
-import websockets.client
+from websockets.legacy.client import connect
 
 from clu.websocket import WebsocketServer
 
@@ -30,7 +30,7 @@ async def websocket_server(amqp_actor):
 async def test_websocket_client(websocket_server, amqp_client):
     """Test receive message in a websocket client."""
 
-    async with websockets.client.connect("ws://localhost:19876") as websocket:
+    async with connect("ws://localhost:19876") as websocket:
         # Send a message to the actor to trigger a reply.
         await amqp_client.send_command("amqp_actor", "ping")
         await asyncio.sleep(0.1)
@@ -52,7 +52,7 @@ async def test_websocket_client(websocket_server, amqp_client):
 async def test_websocket_client_send_command(websocket_server):
     """Test send command from websocket client."""
 
-    async with websockets.client.connect("ws://localhost:19876") as websocket:
+    async with connect("ws://localhost:19876") as websocket:
         # Send a message to the actor from the ws client.
         await websocket.send(
             json.dumps(
@@ -83,7 +83,7 @@ async def test_websocket_client_send_command(websocket_server):
 async def test_websocket_client_send_bad_command1(websocket_server):
     """Test sending an invalid command to the websocket server."""
 
-    async with websockets.client.connect("ws://localhost:19876") as websocket:
+    async with connect("ws://localhost:19876") as websocket:
         await websocket.send("hello")
         await asyncio.sleep(0.1)
 
@@ -96,7 +96,7 @@ async def test_websocket_client_send_bad_command1(websocket_server):
 async def test_websocket_client_send_bad_command2(websocket_server):
     """Test sending an invalid command to the websocket server."""
 
-    async with websockets.client.connect("ws://localhost:19876") as websocket:
+    async with connect("ws://localhost:19876") as websocket:
         await websocket.send(json.dumps({"command_string": "ping"}))
         await asyncio.sleep(0.1)
 

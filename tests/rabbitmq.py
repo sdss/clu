@@ -13,7 +13,8 @@ import subprocess
 from tempfile import gettempdir
 
 import pytest
-from aio_pika import Connection, Exchange, Queue, connect
+from aio_pika import Exchange, Queue, connect
+from aio_pika.abc import AbstractConnection
 from mirakuru import TCPExecutor
 from mirakuru.exceptions import ProcessExitedWithError
 
@@ -216,7 +217,7 @@ def get_rabbitmq_client_fixture(process_fixture_name, teardown=clear_rabbitmq):
         process = request.getfixturevalue(process_fixture_name)
 
         url = f"amqp://guest:guest@{process.host}:{process.port}/"
-        connection: Connection = await connect(url)
+        connection: AbstractConnection = await connect(url)
 
         channel = await connection.channel()
         await channel.set_qos(prefetch_count=1)

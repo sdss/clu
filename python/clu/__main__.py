@@ -121,7 +121,7 @@ class ShellClient(clu.AMQPClient):
             print_chunks.append(message_code_formatted)
 
         style_name = "solarized-dark" if "solarized-dark" in STYLE_MAP else "default"
-        style = style_from_pygments_cls(get_style_by_name(style_name))  # type: ignore
+        style = style_from_pygments_cls(get_style_by_name(style_name))
 
         if body:
             print_chunks.append(PygmentsTokens(body_tokens))

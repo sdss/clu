@@ -205,7 +205,7 @@ async def setup_test_actor(actor: T, user_id: int = 666) -> T:
                     Basic.Deliver(),
                     header,
                     json.dumps(message_body).encode(),
-                    None,  # type: ignore
+                    None,
                 ),
             )
             return self.new_command(message, ack=False)

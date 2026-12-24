@@ -27,7 +27,7 @@ from clu.tools import CommandStatus
 if TYPE_CHECKING:
     from pytest_mock import MockerFixture
 
-    from clu.amqp import AMQPClient
+    from clu import AMQPClient
 
 
 pytestmark = [pytest.mark.asyncio]

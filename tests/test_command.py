@@ -50,7 +50,7 @@ def test_set_status_int(command):
     assert command.done()
 
 
-def test_set_status_str(command):
+def test_set_status_str(command: Command):
     command.status = "TIMEDOUT"
     assert command.status.is_done
     assert command.status.did_fail
@@ -185,11 +185,10 @@ async def test_wait_for_status(command):
 
 @pytest.mark.asyncio
 async def test_status_callback(command):
-    global result
     result = 0
 
     def callback(status):
-        global result
+        nonlocal result
         result = result + 1
         assert isinstance(status, CommandStatus)
 

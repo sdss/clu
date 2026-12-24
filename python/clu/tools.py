@@ -29,6 +29,7 @@ from typing import (
     Tuple,
     Type,
     TypeVar,
+    Union,
 )
 
 
@@ -99,7 +100,8 @@ class CommandStatus(Maskbit):
 
     def __init__(self, *args):
         self.code: str | None
-        if self.name and self.name.upper() in COMMAND_STATUS_TO_CODE:
+        # The name of a flag can be null for combinations in Python < 3.11.
+        if self.name and self.name.upper() in COMMAND_STATUS_TO_CODE:  # ty: ignore[redundant-condition]
             self.code = COMMAND_STATUS_TO_CODE[self.name.upper()]
         else:
             self.code = None
@@ -180,7 +182,8 @@ class StatusMixIn(Generic[MaskbitType]):
     initial_status
         The initial status.
     callback_func
-        The function to call if the status changes. It receives the status.
+        The function, or list of functions, to call if the status changes. They
+        receive the status.
     call_now
         Whether the callback function should be called when initialising.
 
@@ -194,7 +197,12 @@ class StatusMixIn(Generic[MaskbitType]):
         self,
         maskbit_flags: Type[MaskbitType],
         initial_status: Optional[MaskbitType] = None,
-        callback_func: Optional[Callable[[MaskbitType], Any]] = None,
+        callback_func: Union[
+            Callable[[MaskbitType], Any],
+            List[Callable[[MaskbitType], Any]],
+            Tuple[Callable[[MaskbitType], Any], ...],
+            None,
+        ] = None,
         call_now: bool = False,
     ):
         self.flags = maskbit_flags
@@ -425,7 +433,7 @@ def cli_coro(f):
 
 
 async def as_complete_failer(
-    aws: List[Coroutine],
+    aws: Union[Coroutine, List[Coroutine]],
     on_fail_callback: Optional[Callable] = None,
     **kwargs,
 ) -> Tuple[bool, str | None]:

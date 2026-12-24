@@ -20,6 +20,10 @@
 * [#125](https://github.com/sdss/clu/pull/125): Commands running concurrently as children of the same command in AMQP no longer overwrite each other, which left all but one of them unfinished. A child command finishing no longer finishes the parent command in the client that sent it.
 * [#126](https://github.com/sdss/clu/pull/126): `AMQPClient.stop()` no longer blocks if the broker is not available.
 
+### ⚙️ Engineering
+
+* Update `ty` to 1.5.0 and fix or silence the reported typing issues. `clu.legacy.types` and the documentation examples are excluded from the type checking.
+
 
 ## 2.6.1 - February 6, 2026
 

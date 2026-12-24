@@ -44,7 +44,8 @@ async def device_client(device):
         received.append(line)
 
     _device = Device("localhost", device.port, callback=handle_received)
-    _device.received = received
+    # Attach the list so that tests can access it.
+    _device.received = received  # ty: ignore[missing-attribute]
 
     await _device.start()
     await asyncio.sleep(0.01)

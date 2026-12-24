@@ -57,7 +57,8 @@ async def tron_server(unused_tcp_port_factory):
         data_received_callback=echo,
     )
 
-    server.received = received
+    # Attach the list so that tests can access it.
+    server.received = received  # ty: ignore[missing-attribute]
 
     await server.start()
 
@@ -114,9 +115,11 @@ async def actor(tron_server, unused_tcp_port_factory, tmp_path):
 @pytest.fixture
 async def actor_client(actor):
     _client = await open_connection(actor.host, actor.port)
-    _client.actor = actor
+    # Attach the actor so that tests can access it.
+    _client.actor = actor  # ty: ignore[missing-attribute]
 
     # Drain the buffer
+    assert _client.reader
     await _client.reader.read(100)
 
     yield _client

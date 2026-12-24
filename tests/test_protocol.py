@@ -39,6 +39,7 @@ async def test_max_connections(tcp_server):
     client1 = await open_connection("localhost", tcp_server.port)  # noqa
     client2 = await open_connection("localhost", tcp_server.port)
 
+    assert client2.reader
     received = await client2.reader.readline()
 
     assert received == b"Max number of connections reached.\n"
@@ -81,6 +82,7 @@ async def test_topic_listener_url(amqp_actor):
     listener = TopicListener(url)
     await listener.connect(exchange)
 
+    assert listener.connection
     assert listener.connection.connected.is_set()
 
     await listener.stop()

@@ -33,7 +33,7 @@ Keep changes small, correct, and consistent with the existing architecture. Pref
 - When changing behaviour shared by several actor types, check the AMQP, JSON, and legacy implementations. `write()` is common, but each class has its own `_write_internal()`, and `BaseLegacyActor` also overrides `write()`.
 - Keep the code compatible with all the supported Python versions (3.9 to 3.14). The `ruff` target is `py312`, so `ruff` will not flag syntax or features that are missing in older versions.
 - Do not block the event loop. Run blocking or CPU-heavy work in an executor. Make sure that background tasks are cancelled when the client or actor stops.
-- Do not modify `python/clu/legacy/types/` unless the change specifically targets it. It is excluded from `ruff` and coverage.
+- Do not modify `python/clu/legacy/types/` unless the change specifically targets it. It is excluded from `ruff`, `ty`, and coverage.
 - In code that handles a command, report to the user through the command (`command.info()`, `command.fail()`, etc.). Use the client or actor logger (`self.log`) for internal messages.
 - Avoid unrelated refactors or broad cleanup in the same patch.
 - Match the surrounding style and naming conventions of the file being edited. New Python files start with the same header block as the existing ones.
@@ -93,7 +93,7 @@ Set up the environment with `uv sync --all-groups --all-extras`. Run the smalles
 
 The AMQP and websocket tests need RabbitMQ installed, but not running: the fixtures start their own server on a free port. By default they use the Homebrew installation in `/opt/homebrew/opt/rabbitmq/sbin/`. For other locations, set `PYTEST_RABBITMQ_SERVER` and `PYTEST_RABBITMQ_CTL` to the paths of `rabbitmq-server` and `rabbitmqctl`.
 
-`ty` is not part of the CI and reports existing problems, most of them in `python/clu/legacy/types/`. Do not introduce new ones: compare the output for the files you changed with the one before the change. If a new diagnostic cannot reasonably be fixed, silence it on that line with `# ty: ignore[<rule>]` and a short comment explaining why.
+`ty` is not part of the CI, but it must pass without errors or warnings. `python/clu/legacy/types/` and `docs/sphinx/examples/` are excluded from the check. If a diagnostic cannot reasonably be fixed, silence it on that line with `# ty: ignore[<rule>]` and a short comment explaining why.
 
 ## Before finishing
 

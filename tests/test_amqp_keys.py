@@ -51,6 +51,7 @@ class KeysActor(AMQPActor):
         actor, *keys = command.body.removeprefix("getFor=").split()
 
         # As the Tron keys actor does, the keywords are sent as if by the actor.
+        assert self.connection.exchange
         await self.connection.exchange.publish(
             aio_pika.Message(
                 json.dumps({k: VALUES[k] for k in keys if k in VALUES}).encode(),

@@ -71,7 +71,8 @@ async def json_actor(unused_tcp_port_factory, tmpdir):
 @pytest.fixture
 async def json_client(json_actor):
     client = await open_connection(json_actor.host, json_actor.port)
-    client.actor = json_actor
+    # Attach the actor so that tests can access it.
+    client.actor = json_actor  # ty: ignore[missing-attribute]
 
     yield client
 

@@ -13,13 +13,13 @@ import json
 from typing import TYPE_CHECKING
 
 from websockets.legacy.protocol import broadcast
-from websockets.server import serve
+from websockets.legacy.server import serve
 
 from clu.client import AMQPClient
 
 
 if TYPE_CHECKING:
-    from websockets.server import WebSocketServerProtocol
+    from websockets.legacy.server import WebSocketServerProtocol
 
     from clu.client import AMQPReply
 
