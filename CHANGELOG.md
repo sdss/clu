@@ -26,6 +26,8 @@
 ### ⚙️ Engineering
 
 * Update `ty` to 1.5.0 and fix or silence the reported typing issues. `clu.legacy.types` and the documentation examples are excluded from the type checking.
+* Raise the minimum versions of the dependencies. `aio_pika` 9.0.5 is now the minimum, since earlier versions cannot be imported without `pkg_resources`.
+* Remove `black`, `flake8`, `isort`, `doc8`, `rstcheck`, `toml`, and `codecov` from the development dependencies.
 * Convert the README to Markdown and fix the documentation badge and the quick start example.
 
 
