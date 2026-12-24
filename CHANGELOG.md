@@ -19,6 +19,7 @@
 
 * [#125](https://github.com/sdss/clu/pull/125): Commands running concurrently as children of the same command in AMQP no longer overwrite each other, which left all but one of them unfinished. A child command finishing no longer finishes the parent command in the client that sent it.
 * [#126](https://github.com/sdss/clu/pull/126): `AMQPClient.stop()` no longer blocks if the broker is not available.
+* [#127](https://github.com/sdss/clu/pull/127): Fix `ActorHandler` failing to emit records logged with `exc_info=False`.
 
 ### ⚙️ Engineering
 
