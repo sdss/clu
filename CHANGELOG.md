@@ -26,6 +26,7 @@
 ### ⚙️ Engineering
 
 * Update `ty` to 1.5.0 and fix or silence the reported typing issues. `clu.legacy.types` and the documentation examples are excluded from the type checking.
+* Convert the README to Markdown and fix the documentation badge and the quick start example.
 
 
 ## 2.6.1 - February 6, 2026

@@ -37,7 +37,7 @@ Keep changes small, correct, and consistent with the existing architecture. Pref
 - In code that handles a command, report to the user through the command (`command.info()`, `command.fail()`, etc.). Use the client or actor logger (`self.log`) for internal messages.
 - Avoid unrelated refactors or broad cleanup in the same patch.
 - Match the surrounding style and naming conventions of the file being edited. New Python files start with the same header block as the existing ones.
-- Update the Sphinx documentation when a change affects usage. Keep `README.rst` for installation instructions and high-level descriptions.
+- Update the Sphinx documentation when a change affects usage. Keep `README.md` for installation instructions and high-level descriptions.
 
 ### Tests
 

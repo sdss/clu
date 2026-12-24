@@ -45,6 +45,9 @@ source_suffix = ".rst"
 
 source_parsers = {}
 
+# The index includes the README without its title, so its headings start at H2.
+suppress_warnings = ["myst.header"]
+
 # The master toctree document.
 master_doc = "index"
 
@@ -104,7 +107,7 @@ intersphinx_mapping = {
     "python": ("https://docs.python.org/3", None),
     "numpy": ("http://docs.scipy.org/doc/numpy/", None),
     "click": ("https://click.palletsprojects.com/en/7.x/", None),
-    "aio_pika": ("https://aio-pika.readthedocs.io/en/latest/", None),
+    "aio_pika": ("https://docs.aio-pika.com/", None),
 }
 # 'astropy': ('http://docs.astropy.org/en/latest', None),
 # 'matplotlib': ('https://matplotlib.org/', None),

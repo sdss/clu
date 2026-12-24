@@ -2,7 +2,8 @@
 CLU's documentation
 ===================
 
-.. include:: ../../README.rst
+.. include:: ../../README.md
+  :parser: myst_parser.sphinx_
   :start-line: 2
 
 
