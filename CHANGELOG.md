@@ -2,8 +2,13 @@
 
 ## Next release
 
+### 🔥 Breaking changes
+
+* [#125](https://github.com/sdss/clu/pull/125): Commands sent in AMQP from another command (`command.send_command(..., new_command=False)` or `send_command(..., command=command)`) now get their own command ID instead of reusing the one of the parent command. The commander ID and `internal` flag are still inherited, and the ID of the parent is sent in the `parent_command_id` header.
+
 ### 🚀 New
 
+* [#125](https://github.com/sdss/clu/pull/125): Add a `load_model_values` option to `AMQPClient` and `AMQPActor` (and `load_values` to `ModelSet`) to load the current values of the model keywords from a `keys` consumer. Off by default.
 * [#123](https://github.com/sdss/clu/issues/123): AMQP clients and actors now monitor the connection to the broker and recreate it, including the queues, if it is closed or if they stop receiving messages. Can be disabled with `start(monitor_connection=False)`. Add `AMQPClient.reconnect()` to recreate the connection manually.
 
 ### ✨ Improved
@@ -12,6 +17,7 @@
 
 ### 🔧 Fixed
 
+* [#125](https://github.com/sdss/clu/pull/125): Commands running concurrently as children of the same command in AMQP no longer overwrite each other, which left all but one of them unfinished. A child command finishing no longer finishes the parent command in the client that sent it.
 * [#123](https://github.com/sdss/clu/issues/123): `AMQPClient.stop()` no longer blocks if the broker is not available.
 
 

@@ -501,3 +501,41 @@ async def test_amqp_context_fails(amqp_client, mocker):
 
     async with amqp_client:
         assert amqp_client.is_connected() is False
+
+
+async def test_send_command_concurrent_children(
+    amqp_client: AMQPClient,
+    amqp_actor: AMQPActor,
+):
+    parent = Command(command_id="parent-id", commander_id="APO.Jose", internal=True)
+
+    children = await asyncio.wait_for(
+        asyncio.gather(
+            amqp_client.send_command("amqp_actor", "ping", command=parent),
+            amqp_client.send_command("amqp_actor", "ping", command=parent),
+        ),
+        timeout=2,
+    )
+
+    assert all(child.status.did_succeed for child in children)
+    assert all(child.replies[-1].message["text"] == "Pong." for child in children)
+    assert len({parent.command_id, *[child.command_id for child in children]}) == 3
+    assert {child.commander_id for child in children} == {"APO.Jose.amqp_actor"}
+    assert all(child.internal for child in children)
+
+
+async def test_send_command_explicit_command_id(
+    amqp_client: AMQPClient,
+    amqp_actor: AMQPActor,
+):
+    parent = Command(command_id="parent-id", commander_id="APO.Jose")
+
+    child = await amqp_client.send_command(
+        "amqp_actor",
+        "ping",
+        command=parent,
+        command_id="child-id",
+    )
+
+    assert child.command_id == "child-id"
+    assert child.status.did_succeed

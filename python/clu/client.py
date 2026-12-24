@@ -162,6 +162,9 @@ class AMQPClient(BaseClient):
         If `None`, the active parser will be used.
     models
         A list of actor models whose schemas will be monitored.
+    load_model_values
+        If `True`, after loading each model schema asks the ``keys`` consumer for
+        the current values of its keywords. See `.ModelSet`.
     """
 
     __EXCHANGE_NAME__ = "sdss_exchange"
@@ -183,6 +186,7 @@ class AMQPClient(BaseClient):
         log_dir: Optional[PathLike] = None,
         log: Optional[SDSSLogger] = None,
         models: List[str] = [],
+        load_model_values: bool = False,
         **kwargs,
     ):
         if name is None:
@@ -215,7 +219,12 @@ class AMQPClient(BaseClient):
         #: dict: External commands currently running.
         self.running_commands: Dict[str, Command] = {}
 
-        self.models = ModelSet(self, actors=models, raise_exception=False)
+        self.models = ModelSet(
+            self,
+            actors=models,
+            raise_exception=False,
+            load_values=load_model_values,
+        )
 
         self._callbacks: list[ReplyCallbackType] = []
 
@@ -487,13 +496,14 @@ class AMQPClient(BaseClient):
             Arguments to concatenate to the command string.
         command_id
             The command ID associated with this command. If empty, an unique
-            identifier will be attached.
+            identifier will be attached, also when ``command`` is passed.
         internal
             Whether to mark the command as internal, in which case replies will
             also be considered internal.
         command
             The `.Command` that initiated the new command. Only relevant for
-            actors.
+            actors. The new command gets its commander ID and ``internal`` flag
+            from it, but not its command ID.
         await_command
             If `True`, awaits the command until it finishes.
         command_kwargs
@@ -508,10 +518,10 @@ class AMQPClient(BaseClient):
 
         """
 
-        if command and command.command_id:
-            command_id = str(command.command_id)
-        else:
-            command_id = command_id or str(uuid.uuid4())
+        # Each command needs its own ID, even if it's issued by another command,
+        # since that is how we match the replies.
+        command_id = command_id or str(uuid.uuid4())
+        parent_command_id = command.command_id if command else None
 
         if len(args) > 0:
             command_string += " " + " ".join(map(str, args))
@@ -552,6 +562,9 @@ class AMQPClient(BaseClient):
             "internal": internal,
             "write_to_log": command_kwargs.get("write_to_log", True),
         }
+
+        if parent_command_id:
+            headers["parent_command_id"] = str(parent_command_id)
 
         message_body = {"command_string": command_string}
 
