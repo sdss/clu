@@ -14,6 +14,7 @@
 ### ✨ Improved
 
 * [#126](https://github.com/sdss/clu/pull/126): `AMQPClient.is_connected()` now returns `False` while the link to the broker is down. `AMQPClient.run_forever()` keeps running while the connection is being recreated.
+* [#131](https://github.com/sdss/clu/pull/131): Fix the type hints of `setup_test_actor()`, which rejected all the actor classes. The internal `MockedActor` class has been removed.
 
 ### 🔧 Fixed
 
