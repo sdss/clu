@@ -180,6 +180,20 @@ async def test_reconnect_manual(amqp_actor, amqp_client):
     await assert_ping(amqp_client)
 
 
+async def test_reconnect_concurrent(amqp_actor, amqp_client, mocker):
+    # For example, a manual reconnection while the monitor is also reconnecting.
+    old_connection = amqp_actor.connection.connection
+    connect = mocker.spy(amqp_actor.connection, "connect")
+
+    await asyncio.gather(amqp_actor.reconnect(), amqp_actor.reconnect())
+
+    # The second call waits for the first one and does not reconnect again.
+    assert connect.call_count == 1
+    assert amqp_actor.connection.connection is not old_connection
+    assert len(amqp_actor.connection.queues) == 2
+    await assert_ping(amqp_client)
+
+
 @pytest.mark.parametrize(
     "error",
     [
