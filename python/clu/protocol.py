@@ -592,12 +592,12 @@ class TopicListener(object):
 
         try:
             queue = await self.channel.declare_queue(queue_name, exclusive=True)
-        except aiormq.exceptions.ChannelLockedResource:
+        except aiormq.exceptions.ChannelLockedResource as err:
             raise CluError(
                 f"cannot create queue {queue_name}. "
                 "This may indicate that another instance of the "
                 "same actor is running."
-            )
+            ) from err
 
         for binding in bindings:
             await queue.bind(self.exchange, routing_key=binding)
@@ -664,19 +664,51 @@ class TopicListener(object):
 
         return True
 
-    async def reconnect(self, timeout: float = 10.0):
+    async def reconnect(self, timeout: float = 10.0, max_attempts: int = 5):
         """Creates a new connection to the broker and restores exchange and queues.
+
+        The broker may take a moment to release the exclusive queues of the previous
+        connection. If they are still locked, or if the exchange is deleted while
+        reconnecting, waits and tries again.
 
         Parameters
         ----------
         timeout
             Timeout, in seconds, for closing the current connection and for
             establishing the new one.
+        max_attempts
+            How many times to try in those cases.
 
         """
 
         if self._exchange_params is None:
             raise CluError("cannot reconnect a listener that was never connected.")
+
+        for attempt in range(1, max_attempts + 1):
+            try:
+                await self._reconnect(timeout)
+                return
+            except (CluError, aiormq.exceptions.ChannelNotFoundEntity) as err:
+                # ChannelNotFoundEntity happens if the exchange is auto-deleted, because
+                # the last client using it disconnects, before we bind our queues.
+                is_transient = isinstance(
+                    err.__cause__ if isinstance(err, CluError) else err,
+                    (
+                        aiormq.exceptions.ChannelLockedResource,
+                        aiormq.exceptions.ChannelNotFoundEntity,
+                    ),
+                )
+                if not is_transient or attempt == max_attempts:
+                    raise
+
+                # Release the queues that we managed to declare before waiting.
+                await self._close(timeout=timeout)
+                await asyncio.sleep(0.2 * attempt)
+
+    async def _reconnect(self, timeout: float):
+        """Tries once to replace the connection and restore exchange and queues."""
+
+        assert self._exchange_params
 
         await self._close(timeout=timeout)
 
@@ -694,7 +726,10 @@ class TopicListener(object):
 
         # The parameters are kept if this fails, so that it is possible to try again.
         for queue_name, (callback, bindings) in list(self._queue_params.items()):
-            await self.add_queue(queue_name, callback=callback, bindings=bindings)
+            await asyncio.wait_for(
+                self.add_queue(queue_name, callback=callback, bindings=bindings),
+                timeout,
+            )
 
     async def _close(self, timeout: float = 10.0):
         """Closes the connection and forgets the current queues.

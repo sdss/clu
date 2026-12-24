@@ -11,6 +11,8 @@ from __future__ import annotations
 import asyncio
 import time
 
+import aio_pika
+import aiormq
 import pytest
 
 from clu import AMQPActor, AMQPClient, CluError
@@ -152,6 +154,71 @@ async def test_reconnect_manual(amqp_actor, amqp_client):
     assert amqp_actor.connection.connection is not old_connection
     assert amqp_actor.timed_commands._task is timed_commands_task
     await assert_ping(amqp_client)
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        aiormq.exceptions.ChannelLockedResource("RESOURCE_LOCKED"),
+        aiormq.exceptions.ChannelNotFoundEntity("NOT_FOUND - no exchange"),
+    ],
+)
+async def test_reconnect_transient_error(amqp_actor, amqp_client, mocker, error):
+    declare_queue = aio_pika.RobustChannel.declare_queue
+    n_calls = 0
+
+    async def fail_once(*args, **kwargs):
+        nonlocal n_calls
+        n_calls += 1
+        if n_calls == 2:
+            raise error
+        return await declare_queue(*args, **kwargs)
+
+    mocker.patch.object(aio_pika.RobustChannel, "declare_queue", fail_once)
+
+    await amqp_actor.reconnect()
+
+    # Two queues in each of the two attempts.
+    assert n_calls == 4
+    assert len(amqp_actor.connection.queues) == 2
+    await assert_ping(amqp_client)
+
+
+async def test_reconnect_queue_always_locked(amqp_actor, mocker):
+    mocker.patch.object(
+        aio_pika.RobustChannel,
+        "declare_queue",
+        side_effect=aiormq.exceptions.ChannelLockedResource("RESOURCE_LOCKED"),
+    )
+
+    with pytest.raises(CluError, match="another instance"):
+        await amqp_actor.connection.reconnect(max_attempts=2)
+
+
+async def test_stop_lost_cancellation(rabbitmq, mocker):
+    client = await AMQPClient(name="lost_cancel", port=rabbitmq.url.port).start()
+    checking = asyncio.Event()
+
+    async def is_healthy():
+        # Simulates aiormq replacing the CancelledError with a different error.
+        checking.set()
+        try:
+            await asyncio.sleep(60)
+        except asyncio.CancelledError:
+            pass
+        return False
+
+    mocker.patch.object(client.connection, "is_healthy", is_healthy)
+    reconnect = mocker.patch.object(client.connection, "reconnect")
+    await asyncio.wait_for(checking.wait(), 5)
+
+    monitor_task = client._monitor_connection_task
+    await asyncio.wait([asyncio.create_task(client.stop())], timeout=5)
+
+    assert monitor_task.done()
+    assert client._monitor_connection_task is None
+    assert client.is_connected() is False
+    reconnect.assert_not_called()
 
 
 async def test_no_monitoring(rabbitmq):

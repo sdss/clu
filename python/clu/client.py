@@ -280,10 +280,8 @@ class AMQPClient(BaseClient):
         # Initialises the models.
         await self.models.load_schemas()
 
+        await self._stop_monitor()
         self._stopped = False
-
-        await cancel_task(self._monitor_connection_task)
-        self._monitor_connection_task = None
 
         if monitor_connection:
             self._monitor_connection_task = asyncio.create_task(
@@ -295,13 +293,21 @@ class AMQPClient(BaseClient):
     async def stop(self):
         """Cancels queues and closes the connection."""
 
-        self._stopped = True
-
         # Stop monitoring first. Otherwise it could reconnect while we are closing.
-        await cancel_task(self._monitor_connection_task)
-        self._monitor_connection_task = None
+        await self._stop_monitor()
 
         await self.connection.stop()
+
+    async def _stop_monitor(self):
+        """Stops monitoring the connection."""
+
+        # The cancellation can get lost if it happens while waiting for the broker,
+        # because aiormq may raise a different exception. The flag makes sure that
+        # the monitor exits also in that case.
+        self._stopped = True
+
+        await cancel_task(self._monitor_connection_task)
+        self._monitor_connection_task = None
 
     async def reconnect(self):
         """Replaces the connection to the AMQP broker and restores the queues.
@@ -345,7 +351,7 @@ class AMQPClient(BaseClient):
 
         n_failed = 0
 
-        while True:
+        while not self._stopped:
             await asyncio.sleep(self.MONITOR_INTERVAL)
 
             if self._reconnecting:
@@ -363,6 +369,9 @@ class AMQPClient(BaseClient):
                 if await self.connection.is_healthy():
                     n_failed = 0
                     continue
+
+                if self._stopped:
+                    break
 
                 # Unless the connection is closed, require two consecutive failures
                 # since aio_pika may still be restoring the channel and queues.
