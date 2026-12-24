@@ -22,6 +22,7 @@ from clu.tools import (
     as_complete_failer,
     format_value,
     get_event_loop,
+    run_isolated,
 )
 
 
@@ -352,3 +353,52 @@ class TestAsCompleteFailer:
         await as_complete_failer(self.raise_error(), on_fail_callback=cb)
 
         cb.assert_called_once()
+
+
+async def test_run_isolated():
+    async def add(a, b):
+        return a + b
+
+    assert await run_isolated(add(1, 2)) == 3
+
+
+async def test_run_isolated_raises():
+    async def fail():
+        raise ValueError("bad value")
+
+    with pytest.raises(ValueError, match="bad value"):
+        await run_isolated(fail())
+
+
+async def test_run_isolated_inner_cancelled():
+    async def fail():
+        raise asyncio.CancelledError()
+
+    with pytest.raises(ConnectionError):
+        await run_isolated(fail())
+
+
+async def test_run_isolated_timeout():
+    with pytest.raises(asyncio.TimeoutError):
+        await run_isolated(asyncio.sleep(10), timeout=0.01)
+
+
+async def test_run_isolated_outer_cancelled():
+    inner_cancelled = False
+
+    async def wait():
+        nonlocal inner_cancelled
+        try:
+            await asyncio.sleep(10)
+        except asyncio.CancelledError:
+            inner_cancelled = True
+            raise
+
+    task = asyncio.create_task(run_isolated(wait()))
+    await asyncio.sleep(0.01)
+    task.cancel()
+
+    with pytest.raises(asyncio.CancelledError):
+        await task
+
+    assert inner_cancelled

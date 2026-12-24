@@ -91,6 +91,30 @@ async def test_reconnect_closed(amqp_actor, amqp_client):
     assert monitor_task.done()
 
 
+async def test_reconnect_closed_during_check(amqp_actor, amqp_client, mocker):
+    # Closing the connection while the monitor waits for the broker makes aiormq raise
+    # a CancelledError, which must not finish the monitor.
+    monitor_task = amqp_actor._monitor_connection_task
+    old_queue = amqp_actor.commands_queue
+
+    check_queues = amqp_actor.connection._check_queues
+    checking = asyncio.Event()
+
+    async def notify_and_check():
+        checking.set()
+        return await check_queues()
+
+    mocker.patch.object(amqp_actor.connection, "_check_queues", notify_and_check)
+    await asyncio.wait_for(checking.wait(), 5)
+    await asyncio.sleep(0)
+
+    await amqp_actor.connection.connection.close()
+
+    await wait_until(lambda: amqp_actor.commands_queue is not old_queue)
+    assert not monitor_task.done()
+    await assert_ping(amqp_client)
+
+
 async def test_reconnect_queue_deleted(amqp_actor, amqp_client):
     old_queue = amqp_actor.commands_queue
 
