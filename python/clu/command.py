@@ -271,7 +271,7 @@ class BaseCommand(
 
             # If the command is done, set the result of the future.
             if self._status.is_done and not self.done():
-                self.set_result(self)  # type: ignore
+                self.set_result(self)
                 if self._timer_handler:
                     self._timer_handler.cancel()
 

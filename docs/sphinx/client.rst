@@ -27,6 +27,13 @@ Clients subclass from the `.BaseClient` class. Once a connection has been establ
 
 For additional information about how to grab replies from the command, set callbacks, etc., refer to :ref:`actor-communication`.
 
+Reconnecting to the message broker
+----------------------------------
+
+By default AMQP clients and actors monitor their connection to RabbitMQ. If the link to the broker drops, or the client stops receiving messages because its queues are gone, the connection and the queues are recreated. While this happens `.AMQPClient.is_connected` returns `False`. `.AMQPClient.start` is not called again, and commands that were running when the connection was lost are not resent.
+
+To disable the monitoring use ``await client.start(monitor_connection=False)``. In that case it is still possible to recreate the connection manually by calling `.AMQPClient.reconnect`.
+
 Tron client
 -----------
 
