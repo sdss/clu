@@ -58,6 +58,7 @@ dev = [
     "furo>=2021.6.18",
     "ruff>=0.0.284",
     "sphinx-autodoc-typehints>=1.24.0",
+    "ty>=0.0.17",
 ]
 
 [tool.black]
@@ -90,6 +91,9 @@ sdss = ["sdsstools"]
 exclude =[
     "python/clu/legacy/types/*"
 ]
+
+[tool.ty.rules]
+invalid-method-override = "ignore"
 
 [tool.pytest.ini_options]
 addopts = "--cov clu --cov-report xml --cov-report html --cov-report term -p no:warnings"

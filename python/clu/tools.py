@@ -62,7 +62,7 @@ class Maskbit(enum.Flag):
 
         return [
             bit
-            for bit in self.__class__  # type: ignore
+            for bit in self.__class__
             if ((bit.value & self.value) and bin(bit.value).count("1") == 1)
         ]
 

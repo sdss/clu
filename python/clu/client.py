@@ -20,6 +20,7 @@ from typing import TYPE_CHECKING, Any, Awaitable, Callable, Dict, List, Optional
 
 import aio_pika as apika
 
+from sdsstools import cancel_task
 from sdsstools.logger import SDSSLogger
 
 from clu.base import BaseClient, Reply
@@ -165,6 +166,9 @@ class AMQPClient(BaseClient):
 
     __EXCHANGE_NAME__ = "sdss_exchange"
 
+    #: Seconds between checks of the connection to the broker.
+    MONITOR_INTERVAL: float = 5.0
+
     def __init__(
         self,
         name: str | None = None,
@@ -204,6 +208,9 @@ class AMQPClient(BaseClient):
             ssl=ssl,
             virtualhost=virtualhost,
         )
+        self._monitor_connection_task: Optional[asyncio.Task] = None
+        self._stopped: bool = False
+        self._reconnecting: bool = False
 
         #: dict: External commands currently running.
         self.running_commands: Dict[str, Command] = {}
@@ -221,8 +228,22 @@ class AMQPClient(BaseClient):
 
         return f"<{str(self)} (name={self.name!r}, {url})>"
 
-    async def start(self, exchange_name: str = __EXCHANGE_NAME__):
-        """Starts the connection to the AMQP broker."""
+    async def start(
+        self,
+        exchange_name: str = __EXCHANGE_NAME__,
+        monitor_connection: bool = True,
+    ):
+        """Starts the connection to the AMQP broker.
+
+        Parameters
+        ----------
+        exchange_name
+            The name of the exchange to connect to.
+        monitor_connection
+            Whether to monitor the connection to the message broker and recreate it
+            if it is closed or the client stops receiving messages.
+
+        """
 
         loop = get_event_loop()
         asyncio.set_event_loop(loop)
@@ -250,25 +271,119 @@ class AMQPClient(BaseClient):
         # Initialises the models.
         await self.models.load_schemas()
 
+        self._stopped = False
+
+        await cancel_task(self._monitor_connection_task)
+        self._monitor_connection_task = None
+
+        if monitor_connection:
+            self._monitor_connection_task = asyncio.create_task(
+                self._monitor_connection()
+            )
+
         return self
 
     async def stop(self):
         """Cancels queues and closes the connection."""
 
-        if self.connection.connection and not self.connection.connection.is_closed:
-            await self.connection.stop()
+        self._stopped = True
 
-    def is_connected(self):
+        # Stop monitoring first. Otherwise it could reconnect while we are closing.
+        await cancel_task(self._monitor_connection_task)
+        self._monitor_connection_task = None
+
+        await self.connection.stop()
+
+    async def reconnect(self):
+        """Replaces the connection to the AMQP broker and restores the queues.
+
+        This does not call `.start`, which may be overridden to execute code that
+        must run only once. Models and timed commands are not affected.
+
+        """
+
+        self._reconnecting = True
+        try:
+            await self.connection.reconnect()
+            self._update_queues()
+        finally:
+            self._reconnecting = False
+
+    def _update_queues(self):
+        """Updates the references to the queues after a reconnection."""
+
+        self.replies_queue = self._get_queue(f"{self.name}_replies")
+
+    def _get_queue(self, name: str):
+        """Returns the queue with a given name."""
+
+        return next(queue for queue in self.connection.queues if queue.name == name)
+
+    def is_connected(self) -> bool:
         """Is the client connected to the exchange?"""
 
-        return self.connection.connection and not self.connection.connection.is_closed
+        return self.connection.is_connected()
+
+    async def _monitor_connection(self):
+        """Monitors the connection to the AMQP broker and recreates it if needed.
+
+        ``aio_pika`` already tries to recover the connection when the link to the
+        broker drops. Here we deal with the cases that it does not handle: the
+        connection has been closed for good, or it is open but the channel or the
+        queues are gone, in which case we would not receive any messages.
+
+        """
+
+        n_failed = 0
+
+        while True:
+            await asyncio.sleep(self.MONITOR_INTERVAL)
+
+            if self._reconnecting:
+                continue
+
+            try:
+                connection = self.connection.connection
+                is_closed = connection is None or connection.is_closed
+
+                if connection and not is_closed and not connection.connected.is_set():
+                    # Link is down and aio_pika is trying to reconnect.
+                    n_failed = 0
+                    continue
+
+                if await self.connection.is_healthy():
+                    n_failed = 0
+                    continue
+
+                # Unless the connection is closed, require two consecutive failures
+                # since aio_pika may still be restoring the channel and queues.
+                n_failed += 1
+                if not is_closed and n_failed < 2:
+                    continue
+
+                self.log.warning("AMQP connection lost. Reconnecting.")
+                await self.reconnect()
+                self.log.info("AMQP connection restored.")
+                n_failed = 0
+
+            except Exception as err:
+                # Never let the monitor die. Try again in the next iteration.
+                self.log.warning(f"Failed reconnecting to the AMQP broker: {err!r}")
 
     async def run_forever(self):
-        """Runs the event loop forever."""
+        """Runs the event loop until the client is stopped.
+
+        If the connection is not being monitored, also returns if it is closed.
+
+        """
 
         assert self.connection.connection
 
-        while not self.connection.connection.is_closed:
+        while not self._stopped:
+            if self._monitor_connection_task is None:
+                connection = self.connection.connection
+                if connection is None or connection.is_closed:
+                    break
             await asyncio.sleep(1)
 
     async def __aenter__(self):
@@ -461,7 +576,7 @@ class AMQPClient(BaseClient):
     ):
         """Publishes a message to an exchange."""
 
-        if not hasattr(self.connection, "exchange"):
+        if self.connection.exchange is None:
             warnings.warn(
                 f"Exchange is not ready to output message: {body}",
                 CluWarning,

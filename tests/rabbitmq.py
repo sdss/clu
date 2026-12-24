@@ -107,10 +107,11 @@ def get_rabbitmq_proc_fixture(
     ctl=None,
     logsdir=None,
     plugindir=None,
+    scope="session",
 ):
     """Fixture factory for RabbitMQ process."""
 
-    @pytest.fixture(scope="session")
+    @pytest.fixture(scope=scope)
     def rabbitmq_proc_fixture(request):
         """Fixture for RabbitMQ process."""
 

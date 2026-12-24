@@ -93,6 +93,12 @@ class AMQPBaseActor(AMQPClient, BaseActor):
 
         return self
 
+    def _update_queues(self):
+        """Updates the references to the queues after a reconnection."""
+
+        super()._update_queues()
+        self.commands_queue = self._get_queue(f"{self.name}_commands")
+
     async def new_command(self, message: apika.abc.AbstractIncomingMessage, ack=True):
         """Handles a new command received by the actor."""
 
@@ -182,7 +188,7 @@ class AMQPBaseActor(AMQPClient, BaseActor):
             log_dict = {"headers": headers, "message": message}
             log_reply(self.log, reply.message_code, json.dumps(log_dict))
 
-        if hasattr(self.connection, "exchange"):
+        if self.connection.exchange is not None:
             await self.connection.exchange.publish(
                 apika.Message(
                     message_json.encode(),

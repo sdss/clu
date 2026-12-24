@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 import random
 from contextlib import suppress
 
@@ -32,6 +33,8 @@ __all__ = [
     "TopicListener",
     "ReconnectingTCPClientProtocol",
 ]
+
+log = logging.getLogger(__name__)
 
 T = TypeVar("T")
 ConnectionCallbackType = Callable[[Any], Any]
@@ -496,17 +499,22 @@ class TopicListener(object):
         self.ssl = ssl
 
         self.connection: apika.abc.AbstractConnection | None = None
-        self.channel: apika.abc.AbstractChannel
-        self.exchange: apika.abc.AbstractExchange
+        self.channel: apika.abc.AbstractChannel | None = None
+        self.exchange: apika.abc.AbstractExchange | None = None
         self.queues: List[apika.abc.AbstractQueue] = []
 
         self._consumer_tag: Dict[apika.abc.AbstractQueue, apika.queue.ConsumerTag] = {}
+
+        # Parameters used to connect and add queues. Needed to reconnect.
+        self._exchange_params: tuple[str, apika.ExchangeType, bool] | None = None
+        self._queue_params: Dict[str, tuple[Optional[Callable], List[str]]] = {}
 
     async def connect(
         self,
         exchange_name: str,
         exchange_type: apika.ExchangeType = apika.ExchangeType.TOPIC,
         on_return_raises=True,
+        timeout: float | None = None,
     ) -> TopicListener:
         """Initialise the connection.
 
@@ -516,11 +524,18 @@ class TopicListener(object):
             The name of the exchange to create.
         exchange_type
             The type of exchange to create.
+        on_return_raises
+            Whether to raise an exception if a message cannot be routed.
+        timeout
+            Timeout, in seconds, for each connection attempt.
+
         """
+
+        self._exchange_params = (exchange_name, exchange_type, on_return_raises)
 
         try:
             if self.url:
-                self.connection = await apika.connect_robust(self.url)
+                self.connection = await apika.connect_robust(self.url, timeout=timeout)
             else:
                 self.connection = await apika.connect_robust(
                     login=self.user,
@@ -529,6 +544,7 @@ class TopicListener(object):
                     password=self.password,
                     virtualhost=self.virtualhost,
                     ssl=self.ssl,
+                    timeout=timeout,
                 )
         except ConnectionError as err:
             raise ConnectionError(f"Failed conneting to the AMQP server: {err}.")
@@ -571,6 +587,9 @@ class TopicListener(object):
         else:
             raise TypeError(f"invalid type for bindings {bindings!r}.")
 
+        assert self.exchange, "cannot add queue because the exchange is not defined."
+        assert self.channel, "cannot add queue because the channel is not initialised."
+
         try:
             queue = await self.channel.declare_queue(queue_name, exclusive=True)
         except aiormq.exceptions.ChannelLockedResource:
@@ -587,19 +606,125 @@ class TopicListener(object):
             self._consumer_tag[queue] = await queue.consume(callback)
 
         self.queues.append(queue)
+        self._queue_params[queue_name] = (callback, bindings)
 
         return queue
+
+    def is_connected(self) -> bool:
+        """Returns `True` if the connection and channel to the broker are open.
+
+        If the link to the broker drops this returns `False` until the connection
+        has been reestablished.
+
+        """
+
+        return (
+            self.connection is not None
+            and not self.connection.is_closed
+            and self.connection.connected.is_set()
+            and self.channel is not None
+            and not self.channel.is_closed
+        )
+
+    async def is_healthy(self, timeout: float = 5.0) -> bool:
+        """Checks with the broker that the queues exist and are being consumed.
+
+        Parameters
+        ----------
+        timeout
+            How long to wait for the broker to reply, in seconds.
+
+        """
+
+        if not self.is_connected():
+            return False
+
+        try:
+            return await asyncio.wait_for(self._check_queues(), timeout)
+        except Exception:
+            return False
+
+    async def _check_queues(self) -> bool:
+        """Checks the queues, using a temporary channel."""
+
+        assert self.connection and self.connection.transport
+
+        # Failing to find a queue closes the channel, so we do not want to use ours.
+        # We use the low-level connection because this channel must not be restored.
+        channel = await self.connection.transport.connection.channel()
+
+        try:
+            for queue_name, (callback, _) in self._queue_params.items():
+                result = await channel.queue_declare(queue_name, passive=True)
+                if callback and not result.consumer_count:
+                    return False
+        finally:
+            if not channel.is_closed:
+                await channel.close()
+
+        return True
+
+    async def reconnect(self, timeout: float = 10.0):
+        """Creates a new connection to the broker and restores exchange and queues.
+
+        Parameters
+        ----------
+        timeout
+            Timeout, in seconds, for closing the current connection and for
+            establishing the new one.
+
+        """
+
+        if self._exchange_params is None:
+            raise CluError("cannot reconnect a listener that was never connected.")
+
+        await self._close(timeout=timeout)
+
+        # Discard the connection. If we fail to create a new one it must be clear that
+        # there is nothing trying to recover the previous one.
+        self.connection = None
+
+        exchange_name, exchange_type, on_return_raises = self._exchange_params
+        await self.connect(
+            exchange_name,
+            exchange_type=exchange_type,
+            on_return_raises=on_return_raises,
+            timeout=timeout,
+        )
+
+        # The parameters are kept if this fails, so that it is possible to try again.
+        for queue_name, (callback, bindings) in list(self._queue_params.items()):
+            await self.add_queue(queue_name, callback=callback, bindings=bindings)
+
+    async def _close(self, timeout: float = 10.0):
+        """Closes the connection and forgets the current queues.
+
+        Never raises or blocks if the broker is not available.
+
+        """
+
+        try:
+            # With the link down cancelling would wait until it is recovered.
+            if self.is_connected():
+                for queue, consumer_tag in self._consumer_tag.items():
+                    await asyncio.wait_for(queue.cancel(consumer_tag), timeout)
+        except Exception as err:
+            log.debug("Failed cancelling AMQP consumers: %r", err)
+
+        self.queues = []
+        self._consumer_tag = {}
+
+        try:
+            if self.connection:
+                await asyncio.wait_for(self.connection.close(), timeout)
+        except Exception as err:
+            log.debug("Failed closing AMQP connection: %r", err)
 
     async def stop(self):
         """Cancels queues and closes the connection."""
 
-        for queue in self.queues:
-            consumer_tag = self._consumer_tag.get(queue, None)
-            if hasattr(queue, "consumer_tag") and consumer_tag is not None:
-                await queue.cancel(consumer_tag)
-
-        if self.connection:
-            await self.connection.close()
+        await self._close()
+        self._queue_params = {}
 
 
 class ReconnectingTCPClientProtocol(asyncio.Protocol):

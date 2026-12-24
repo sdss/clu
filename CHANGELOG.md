@@ -1,5 +1,20 @@
 # Changelog
 
+## Next release
+
+### 🚀 New
+
+* [#123](https://github.com/sdss/clu/issues/123): AMQP clients and actors now monitor the connection to the broker and recreate it, including the queues, if it is closed or if they stop receiving messages. Can be disabled with `start(monitor_connection=False)`. Add `AMQPClient.reconnect()` to recreate the connection manually.
+
+### ✨ Improved
+
+* [#123](https://github.com/sdss/clu/issues/123): `AMQPClient.is_connected()` now returns `False` while the link to the broker is down. `AMQPClient.run_forever()` keeps running while the connection is being recreated.
+
+### 🔧 Fixed
+
+* [#123](https://github.com/sdss/clu/issues/123): `AMQPClient.stop()` no longer blocks if the broker is not available.
+
+
 ## 2.6.1 - February 6, 2026
 
 ### 🔧 Fixed
