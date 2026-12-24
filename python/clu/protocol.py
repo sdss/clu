@@ -512,6 +512,8 @@ class TopicListener(object):
         self._exchange_params: tuple[str, apika.ExchangeType, bool] | None = None
         self._queue_params: Dict[str, tuple[Optional[Callable], List[str]]] = {}
 
+        self._reconnect_lock = asyncio.Lock()
+
     async def connect(
         self,
         exchange_name: str,
@@ -674,6 +676,9 @@ class TopicListener(object):
         connection. If they are still locked, or if the exchange is deleted while
         reconnecting, waits and tries again.
 
+        If the listener is already reconnecting, waits until that finishes and only
+        reconnects again if it did not work.
+
         Parameters
         ----------
         timeout
@@ -686,6 +691,16 @@ class TopicListener(object):
 
         if self._exchange_params is None:
             raise CluError("cannot reconnect a listener that was never connected.")
+
+        # Two simultaneous reconnections would close the connection of each other.
+        is_reconnecting = self._reconnect_lock.locked()
+        async with self._reconnect_lock:
+            if is_reconnecting and await self.is_healthy():
+                return
+            await self._reconnect_and_retry(timeout, max_attempts)
+
+    async def _reconnect_and_retry(self, timeout: float, max_attempts: int):
+        """Replaces the connection, trying again if the error is transient."""
 
         was_locked = False
 
