@@ -322,7 +322,7 @@ class CallbackMixIn(object):
 
         for cb in self._callbacks:
             n_args = len(inspect.getfullargspec(cb).args)
-            if asyncio.iscoroutinefunction(cb):
+            if inspect.iscoroutinefunction(cb):
                 task = asyncio.create_task(cb(*args[:n_args]))
                 self._running.append(task)
                 # Auto-dispose of the task once it completes
@@ -487,7 +487,7 @@ async def as_complete_failer(
             await asyncio.gather(*[task for task in tasks])
 
         if on_fail_callback:
-            if asyncio.iscoroutinefunction(on_fail_callback):
+            if inspect.iscoroutinefunction(on_fail_callback):
                 await on_fail_callback()
             else:
                 on_fail_callback()

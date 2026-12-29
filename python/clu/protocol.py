@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import asyncio
+import inspect
 import logging
 import random
 from contextlib import suppress
@@ -195,7 +196,7 @@ class PeriodicTCPServer(TCPProtocol):
         while True:
             if self.periodic_callback is not None:
                 for transport in self.transports:
-                    if asyncio.iscoroutinefunction(self.periodic_callback):
+                    if inspect.iscoroutinefunction(self.periodic_callback):
                         await self.periodic_callback(transport)
                     else:
                         self.periodic_callback(transport)
@@ -280,7 +281,7 @@ class TCPStreamServer(object):
     async def _do_callback(self, cb, *args, **kwargs):
         """Calls a function or coroutine callback."""
 
-        if asyncio.iscoroutinefunction(cb):
+        if inspect.iscoroutinefunction(cb):
             return await asyncio.create_task(cb(*args, **kwargs))
         else:
             return cb(*args, **kwargs)

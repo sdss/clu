@@ -101,6 +101,16 @@ async def click_parser(json_actor):
     json_actor.mock_replies.clear()
 
 
+async def test_coro_helper_without_asyncio_iscoroutinefunction(monkeypatch):
+    monkeypatch.delitem(vars(asyncio), "iscoroutinefunction", raising=False)
+
+    async def async_callback(value):
+        return value + 1
+
+    assert await clu.parsers.click.coro_helper(async_callback, 2) == 3
+    assert await clu.parsers.click.coro_helper(abs, -2) == 2
+
+
 async def test_help(json_actor, click_parser):
     cmd = Command(command_string="ping --help", actor=json_actor)
     click_parser.parse_command(cmd)

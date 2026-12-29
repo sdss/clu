@@ -7,6 +7,7 @@
 # @License: BSD 3-clause (http://www.opensource.org/licenses/BSD-3-Clause)
 
 import asyncio
+import inspect
 import json
 
 from typing import Any, Callable, Coroutine, Dict, List, TypeVar
@@ -73,7 +74,7 @@ class JSONParser:
         verb = payload.pop("command")
         if verb not in self.callbacks:
             return command.fail(error=f"Cannot find a callback for command {verb!r}.")
-        elif not asyncio.iscoroutinefunction(self.callbacks[verb]):
+        elif not inspect.iscoroutinefunction(self.callbacks[verb]):
             return command.fail(error=f"Callback {verb!r} is not a coroutine function.")
 
         try:

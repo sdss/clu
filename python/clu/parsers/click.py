@@ -218,7 +218,7 @@ class CluCommand(click.Command):
                     return
 
                 # Makes sure the callback is a coroutine
-                if not asyncio.iscoroutinefunction(self.callback):
+                if not inspect.iscoroutinefunction(self.callback):
                     self.callback = coroutine(self.callback)
 
                 # Check to see if there is a timeout value in the callback.
@@ -353,7 +353,7 @@ class CluGroup(ClickAliasedGroup):
 
 
 async def coro_helper(f, *args, **kwargs):
-    if asyncio.iscoroutinefunction(f):
+    if inspect.iscoroutinefunction(f):
         return await f(*args, **kwargs)
     else:
         return f(*args, **kwargs)

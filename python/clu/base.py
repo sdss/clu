@@ -625,7 +625,7 @@ class BaseActor(BaseClient):
             command.replies.append(reply)
 
         if emit and silent is False:
-            if asyncio.iscoroutinefunction(self._write_internal):
+            if inspect.iscoroutinefunction(self._write_internal):
                 asyncio.create_task(
                     self._write_internal(
                         reply,

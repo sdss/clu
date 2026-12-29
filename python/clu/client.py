@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import asyncio
+import inspect
 import json
 import logging
 import pathlib
@@ -475,7 +476,7 @@ class AMQPClient(BaseClient):
 
         # Handle reply callbacks.
         for cb in self._callbacks:
-            if asyncio.iscoroutinefunction(cb):
+            if inspect.iscoroutinefunction(cb):
                 asyncio.create_task(cb(reply))
             else:
                 cb(reply)
