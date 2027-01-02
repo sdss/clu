@@ -22,6 +22,7 @@ Keep changes small, correct, and consistent with the existing architecture. Pref
 - `python/clu/testing.py` — Public helpers for testing actors (`setup_test_actor`, mock replies). Used by the test suites of other packages.
 - `python/clu/tools.py` — Command status flags, mixins, logging handler, and other utilities.
 - `python/clu/__main__.py` — The `clu` command line interface.
+- `scripts/` — Standalone scripts that are not part of the package. `clu-stream-keeper.py` archives the replies of the actors in a RabbitMQ stream, runs as a systemd service, and can only use the standard library.
 - `tests/` — `pytest` tests. `tests/conftest.py` has the actor and client fixtures, and `tests/rabbitmq.py` starts a temporary RabbitMQ server.
 - `docs/sphinx/` — Sphinx documentation, with example actors in `docs/sphinx/examples/`.
 - `pyproject.toml` — Package configuration, dependencies, and `ruff`, `ty`, and `pytest` settings. Dependencies are managed with `uv` (`uv.lock`).

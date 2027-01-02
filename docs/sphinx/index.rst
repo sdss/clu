@@ -23,6 +23,7 @@ Contents
   communication
   client
   websocket
+  stream
   testing
   examples
 
