@@ -1,0 +1,26 @@
+# To install it, copy clu-stream-keeper.py to /usr/local/bin and this file to
+# /etc/systemd/system. Create /etc/clu-stream-keeper.env, readable only by root, with
+#
+#   CLU_RABBITMQ_PASSWORD=<password>
+#
+# and run
+#
+#   systemctl daemon-reload
+#   systemctl enable --now clu-stream-keeper
+
+[Unit]
+Description=Archive of the replies of the CLU actors in a RabbitMQ stream
+Wants=network-online.target
+After=network-online.target rabbitmq-server.service
+
+[Service]
+ExecStart=/usr/bin/python3 /usr/local/bin/clu-stream-keeper.py --host localhost --user guest
+EnvironmentFile=/etc/clu-stream-keeper.env
+Restart=always
+RestartSec=10
+DynamicUser=yes
+NoNewPrivileges=yes
+ProtectHome=yes
+
+[Install]
+WantedBy=multi-user.target
