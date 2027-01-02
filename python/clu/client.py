@@ -28,7 +28,7 @@ from clu.command import Command
 from clu.exceptions import CluWarning
 from clu.model import ModelSet
 from clu.protocol import TopicListener
-from clu.tools import CommandStatus, get_event_loop, run_isolated
+from clu.tools import CommandStatus, archive_headers, get_event_loop, run_isolated
 
 
 if TYPE_CHECKING:
@@ -627,6 +627,7 @@ class AMQPClient(BaseClient):
             # be received by handle_reply which will fail the current command.
             error_msg = dict(error=f"Failed routing message to consumer {consumer!r}.")
             headers.update({"message_code": "f", "sender": consumer})
+            headers.update(archive_headers(consumer, body.get("command_string")))
             await self.connection.exchange.publish(
                 apika.Message(
                     json.dumps(error_msg).encode(),

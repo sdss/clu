@@ -11,6 +11,7 @@
 
 * [#125](https://github.com/sdss/clu/pull/125): Add a `load_model_values` option to `AMQPClient` and `AMQPActor` (and `load_values` to `ModelSet`) to load the current values of the model keywords from a `keys` consumer. Off by default.
 * [#126](https://github.com/sdss/clu/pull/126), [#133](https://github.com/sdss/clu/pull/133), [#134](https://github.com/sdss/clu/pull/134): AMQP clients and actors now monitor the connection to the broker and recreate it, including the queues, if it is closed or if they stop receiving messages. Can be disabled with `start(monitor_connection=False)`. Add `AMQPClient.reconnect()` to recreate the connection manually.
+* [#137](https://github.com/sdss/clu/pull/137): Add two optional headers to the AMQP replies: `x-stream-filter-value`, with the name of the actor, and `command_string`, with the command that originated the reply (truncated to 2048 bytes). All the clients can now see the commands sent to any actor, so they must not include passwords or other secrets.
 
 ### ✨ Improved
 
