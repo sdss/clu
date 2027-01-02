@@ -21,7 +21,7 @@ from clu import REPLY, AMQPActor, CluError, CommandError
 from clu.client import AMQPReply
 from clu.command import Command
 from clu.model import Model
-from clu.tools import CommandStatus
+from clu.tools import MAX_COMMAND_HEADER, CommandStatus
 
 
 if TYPE_CHECKING:
@@ -539,3 +539,70 @@ async def test_send_command_explicit_command_id(
 
     assert child.command_id == "child-id"
     assert child.status.did_succeed
+
+
+async def test_reply_archive_headers(
+    amqp_client: AMQPClient,
+    amqp_actor: AMQPActor,
+    caplog,
+):
+    replies: list[AMQPReply] = []
+    amqp_client.add_reply_callback(replies.append)
+
+    await amqp_client.send_command("amqp_actor", "ping")
+
+    assert len(replies) == 2
+    for reply in replies:
+        assert reply.headers["x-stream-filter-value"] == "amqp_actor"
+        assert reply.headers["command_string"] == "ping"
+
+    # The log already has the command and does not need to repeat it in each reply.
+    assert "command_string" not in caplog.text
+
+
+async def test_broadcast_archive_headers(
+    amqp_client: AMQPClient,
+    amqp_actor: AMQPActor,
+):
+    received = asyncio.Event()
+    replies: list[AMQPReply] = []
+
+    def callback(reply: AMQPReply):
+        replies.append(reply)
+        received.set()
+
+    amqp_client.add_reply_callback(callback)
+
+    amqp_actor.write("i", text="Hi!")
+    await asyncio.wait_for(received.wait(), 2)
+
+    assert replies[0].headers["x-stream-filter-value"] == "amqp_actor"
+    assert "command_string" not in replies[0].headers
+
+
+async def test_not_connected_archive_headers(
+    amqp_client: AMQPClient,
+    amqp_actor: AMQPActor,
+):
+    replies: list[AMQPReply] = []
+    amqp_client.add_reply_callback(replies.append)
+
+    await amqp_client.send_command("amqp_actor_2", "ping")
+
+    assert replies[0].headers["x-stream-filter-value"] == "amqp_actor_2"
+    assert replies[0].headers["command_string"] == "ping"
+
+
+async def test_long_command(amqp_client: AMQPClient, amqp_actor: AMQPActor):
+    replies: list[AMQPReply] = []
+    amqp_client.add_reply_callback(replies.append)
+
+    # If the headers are larger than a frame the broker closes the connection.
+    command = await asyncio.wait_for(
+        amqp_client.send_command("amqp_actor", "ping " + "x" * 300_000),
+        timeout=5,
+    )
+
+    assert command.status.did_fail
+    assert len(str(replies[0].headers["command_string"])) == MAX_COMMAND_HEADER
+    assert amqp_actor.is_connected()

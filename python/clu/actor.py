@@ -37,7 +37,7 @@ from .command import Command, TimedCommandList
 from .exceptions import CluWarning, CommandError
 from .parsers import ClickParser, CluCommand
 from .protocol import TCPStreamServer
-from .tools import get_event_loop, log_reply
+from .tools import archive_headers, get_event_loop, log_reply
 
 
 if TYPE_CHECKING:
@@ -201,6 +201,10 @@ class AMQPBaseActor(AMQPClient, BaseActor):
         if self.log and write_to_log:
             log_dict = {"headers": headers, "message": message}
             log_reply(self.log, reply.message_code, json.dumps(log_dict))
+
+        # Not included in the log, which already has the command.
+        command_string = getattr(command, "raw_command_string", None)
+        headers.update(archive_headers(self.name, command_string))
 
         if self.connection.exchange is not None:
             await self.connection.exchange.publish(

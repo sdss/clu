@@ -51,7 +51,33 @@ __all__ = [
 ]
 
 REPLY = 5  # REPLY logging level
+MAX_COMMAND_HEADER = 2048  # Longest command, in bytes, in the headers of a reply.
 WARNING_REGEX = r"^.*?\s*?(\w*?Warning): (.*)"
+
+
+def archive_headers(sender: str, command_string: str | None = None) -> dict[str, str]:
+    """Returns the headers that allow to archive an AMQP reply and recover it later.
+
+    Parameters
+    ----------
+    sender
+        The name of the actor that replies. RabbitMQ uses it to filter the messages
+        when reading from a stream.
+    command_string
+        The command that originated the reply, if any. It is truncated if it is
+        too long.
+
+    """
+
+    headers = {"x-stream-filter-value": sender}
+
+    if command_string:
+        # The headers must fit in a single AMQP frame. Otherwise the broker closes
+        # the connection.
+        encoded = command_string.encode()[:MAX_COMMAND_HEADER]
+        headers["command_string"] = encoded.decode(errors="ignore")
+
+    return headers
 
 
 class Maskbit(enum.Flag):

@@ -16,9 +16,11 @@ import pytest
 
 from clu import ActorHandler, CluWarning
 from clu.tools import (
+    MAX_COMMAND_HEADER,
     CallbackMixIn,
     CommandStatus,
     StatusMixIn,
+    archive_headers,
     as_complete_failer,
     format_value,
     get_event_loop,
@@ -402,3 +404,18 @@ async def test_run_isolated_outer_cancelled():
         await task
 
     assert inner_cancelled
+
+
+def test_archive_headers():
+    headers = {"x-stream-filter-value": "my_actor"}
+    assert archive_headers("my_actor") == headers
+    assert archive_headers("my_actor", "") == headers
+    assert archive_headers("my_actor", "ping") == {**headers, "command_string": "ping"}
+
+
+def test_archive_headers_truncates_command():
+    # The last character needs two bytes and only one fits.
+    command_string = "x" * (MAX_COMMAND_HEADER - 1) + "é"
+    headers = archive_headers("my_actor", command_string)
+
+    assert headers["command_string"] == "x" * (MAX_COMMAND_HEADER - 1)
